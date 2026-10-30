@@ -1,0 +1,17 @@
+{
+  "name": "instagram-autoposter",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  // Cada 10 minutos mira si toca publicar algo.
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "assets": {
+    "directory": "./assets",
+    "binding": "ASSETS",
+    // Solo las rutas de control pasan por el código; las imágenes (/img/*) las sirven los assets directamente.
+    "run_worker_first": ["/status", "/run", "/publish", "/retry", "/oauth", "/api/*"]
+  },
+  // Arranca en SIMULACRO. Pon DRY_RUN en "false" para publicar de verdad. PUBLIC_BASE_URL: la dirección pública de este Worker.
+  "vars": { "DRY_RUN": "true", "PUBLIC_BASE_URL": "https://ig.example.com" },
+  "routes": [{ "pattern": "ig.example.com", "custom_domain": true }],
+  "kv_namespaces": [{ "binding": "STATE", "id": "REEMPLAZA_CON_EL_ID_DE_TU_KV" }]
+}

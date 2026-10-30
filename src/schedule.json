@@ -1,0 +1,31 @@
+[
+ {
+  "id": "ejemplo-post",
+  "kind": "post",
+  "at": "2030-01-01T10:00:00.000Z",
+  "files": [
+   "ejemplo-1.jpg"
+  ],
+  "caption": "Post de ejemplo. Cambia la fecha (`at`, en UTC) y el texto.\n\n#ejemplo"
+ },
+ {
+  "id": "ejemplo-carrusel",
+  "kind": "carousel",
+  "at": "2030-01-02T10:00:00.000Z",
+  "files": [
+   "ejemplo-1.jpg",
+   "ejemplo-2.jpg",
+   "ejemplo-3.jpg"
+  ],
+  "caption": "Carrusel de ejemplo (2 a 10 im\u00e1genes)."
+ },
+ {
+  "id": "ejemplo-historia",
+  "kind": "story",
+  "at": "2030-01-03T10:00:00.000Z",
+  "files": [
+   "ejemplo-2.jpg"
+  ],
+  "caption": ""
+ }
+]
