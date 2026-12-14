@@ -1,92 +1,111 @@
 # Instagram autoposter
 
-Worker de Cloudflare que publica solo en tu cuenta de Instagram los posts, carruseles e historias del calendario, a su hora. Usa la
-**API oficial de Instagram** (inicio de sesión de Instagram, `graph.instagram.com`). Gratis: Worker + KV + assets de Cloudflare.
+A Cloudflare Worker that publishes the posts, carousels, stories and reels in your calendar to your own Instagram account, on time. It uses the
+**official Instagram API** (Instagram Login, `graph.instagram.com`). Free to run: Worker + KV + Cloudflare static assets.
 
 ```
-cada 10 min (cron) → ¿toca publicar algo? → Instagram descarga la imagen de https://tu-dominio/img/… → publica → lo anota en KV
+every 10 min (cron) → anything due? → Instagram downloads the file from https://your-domain/img/… → publish → record it in KV
 ```
 
-## Estado
+> The code comments, log and error messages and the example calendar are written in Spanish.
 
-- **Arranca en SIMULACRO** (`DRY_RUN=true`): mira el calendario y dice qué publicaría, pero no llama a Instagram. Para publicar de verdad
-  hay que poner `DRY_RUN` a `"false"` en `wrangler.jsonc` y desplegar.
-- El calendario es `src/schedule.json`. Trae 3 elementos de ejemplo (fechas en 2030) con sus imágenes en `assets/img`: sustitúyelos por los tuyos.
-- Antes de desplegar, edita `wrangler.jsonc`: `PUBLIC_BASE_URL` y la ruta con tu dominio (el Worker tiene que ser público: Instagram descarga
-  de ahí las imágenes) y el `id` de tu KV (`npx wrangler kv namespace create STATE`).
+## Getting started
 
-## Lo que hace falta de Meta (una sola vez, ~20 min, lo haces tú)
+- **It starts in DRY RUN mode** (`DRY_RUN=true`): it reads the calendar and reports what it would publish, without calling Instagram. To publish
+  for real, set `DRY_RUN` to `"false"` in `wrangler.jsonc` and deploy.
+- The calendar is `src/schedule.json`. It ships with 3 example items (dated 2030) and their images in `assets/img`: replace them with yours.
+- Before deploying, edit `wrangler.jsonc`: set `PUBLIC_BASE_URL` and the route to your domain (the Worker must be public, because Instagram
+  downloads the files from it) and the `id` of your KV namespace (`npx wrangler kv namespace create STATE`).
 
-La interfaz de Meta cambia a menudo; si algún nombre no coincide, busca el equivalente.
+## What Meta requires (once, about 20 minutes, done by you)
 
-1. Tu cuenta de Instagram tiene que ser **profesional** (Empresa o Creador): Ajustes → Cuenta → Cambiar a cuenta profesional.
-2. Entra en <https://developers.facebook.com>, **Mis apps → Crear app** (tipo *Empresa*). Añade el producto **Instagram** →
-   **API con inicio de sesión de Instagram** (*API setup with Instagram login*).
-3. Añade tu cuenta como **probador**: *Roles de la app → Roles → Probadores de Instagram → Añadir*, y acepta la invitación en
-   Instagram (Ajustes → Apps y sitios web → Invitaciones de probador).
-4. En *Generar tokens de acceso* pulsa **Generar token** junto a tu cuenta, con los permisos `instagram_business_basic` e
-   `instagram_business_content_publish`. Copia el **token** (dura 60 días; el Worker lo renueva solo cada 30) y el **ID de la cuenta de Instagram**.
-5. Guárdalos como secretos del Worker (no van en el código):
+Meta changes its interface often; if a name does not match, look for the equivalent.
+
+1. Your Instagram account must be **professional** (Business or Creator): Settings → Account → Switch to professional account.
+2. Go to <https://developers.facebook.com>, **My Apps → Create App** (type *Business*). Add the **Instagram** product →
+   *API setup with Instagram login*.
+3. Add your account as a **tester**: *App roles → Roles → Instagram Testers → Add*, then accept the invitation in Instagram
+   (Settings → Apps and websites → Tester invites).
+4. Under *Generate access tokens*, click **Generate token** next to your account, with the `instagram_business_basic` and
+   `instagram_business_content_publish` permissions. Copy the **token** (valid for 60 days; the Worker renews it every 30) and the
+   **Instagram account ID**.
+5. Store both as Worker secrets (they never go in the code):
 
 ```bash
-npx wrangler secret put IG_ACCESS_TOKEN     # pega el token
-npx wrangler secret put IG_USER_ID          # el ID numérico de tu cuenta
+npx wrangler secret put IG_ACCESS_TOKEN     # paste the token
+npx wrangler secret put IG_USER_ID          # your numeric account ID
 ```
 
-6. Prueba **antes de activar nada**: con `DRY_RUN` en `"false"`, publica una sola historia de prueba a mano:
-   `curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" "https://tu-dominio/publish?id=ejemplo-historia"`.
-   Si sale en tu cuenta, ya puedes dejarlo funcionando.
+6. Test **before relying on it**: with `DRY_RUN` set to `"false"`, publish a single test story by hand:
+   `curl -X POST -H "Authorization: Bearer $ADMIN_SECRET" "https://your-domain/publish?id=ejemplo-historia"`.
+   If it shows up on your account, you can leave it running.
 
-## Control
+## Control endpoints
 
-Todo lleva `Authorization: Bearer <ADMIN_SECRET>` (créala con `npx wrangler secret put ADMIN_SECRET`).
+Every request needs `Authorization: Bearer <ADMIN_SECRET>` (create it with `npx wrangler secret put ADMIN_SECRET`).
 
-| Petición | Qué hace |
+| Request | What it does |
 |---|---|
-| `GET /status` | Estado: cuántos publicados / pendientes / fallidos, próximos 8, problemas del calendario, último error |
-| `POST /run` | Hace ya la pasada del cron |
-| `POST /publish?id=…` | Publica ese elemento ahora (en simulacro, solo dice que lo haría) |
-| `POST /retry?id=…` | Vuelve a intentar uno que se rindió tras 3 fallos |
-| `GET /api/overview` | Calendario completo con estado, imágenes y errores, para un panel propio. Con `PANEL_ORIGINS` (orígenes separados por comas) se permite leerlo desde el navegador (CORS) |
+| `GET /status` | Published / pending / failed counts, next 8 items, calendar problems, last error |
+| `POST /run` | Runs the cron pass now |
+| `POST /publish?id=…` | Publishes that item now (in dry run it only says it would) |
+| `POST /retry?id=…` | Retries an item that gave up after 3 failures |
+| `GET /api/overview` | The whole calendar with status, files and errors, for your own dashboard. `PANEL_ORIGINS` (comma-separated origins) allows reading it from a browser (CORS) |
 
-## Lo que NO se puede automatizar (límites de la API de Instagram)
+## Reels
 
-- **Pegatinas de historias** (encuestas, caja de preguntas, menciones, enlaces): la API no deja ponerlas. Las historias que las
-  necesiten (`needsSticker: true` en el calendario) se **saltan** (`needsSticker`); están en el calendario con su pegatina indicada para subirlas a mano si quieres.
-  `INCLUDE_STICKER_STORIES=true` las publicaría sin pegatina (normalmente no interesa).
-- **Reels / vídeo**: aquí solo hay imágenes.
-- Instagram admite **JPEG** (el importador convierte los PNG) y un máximo de 100 publicaciones al día por la API.
-- Si el servicio estuvo parado, un post todavía se publica hasta 18 h tarde y una historia hasta 6 h; más tarde se descarta.
-
-## Seguridad y errores
-
-- Cada publicación se anota en KV **antes** de nada más: nunca se publica dos veces lo mismo.
-- 3 fallos seguidos de un elemento → se marca como fallido y no se insiste (`/retry` para repetirlo). Con el token caducado
-  se para todo y queda en `lastError` de `/status`.
-- Si el token caduca (60 días sin renovarse), hay que generar uno nuevo en el paso 4.
-
-## Cambiar el calendario
-
-Lo más simple es editar `src/schedule.json` a mano (`id` único, `kind`: `post` | `carousel` | `story`, `at` en UTC, `files` dentro de
-`assets/img`, `caption`). Las imágenes tienen que ser JPEG.
-
-Para importar muchas de golpe, prepara una carpeta con las imágenes y un `manifest.json` así (la hora es de pared en Madrid, ver `src/time.ts`
-si necesitas otra zona):
+Use `"kind": "reel"` with exactly one video in `files`:
 
 ```json
-[{ "id": "lunes-post", "kind": "post", "date": "2026-11-02", "time": "20:00", "files": ["lunes.png"], "caption": "Texto…", "hold": false }]
+{ "id": "launch-reel", "kind": "reel", "at": "2030-01-04T10:00:00.000Z", "files": ["launch.mp4"], "caption": "Text…" }
+```
+
+- MP4 with H.264 video and AAC audio, vertical (9:16), ideally 3 to 90 seconds.
+- The reel also appears in your profile grid (`share_to_feed`).
+- Video takes longer to process than images: the Worker waits up to about 100 seconds for Instagram before counting a failed attempt.
+- Cloudflare static assets are limited to 25 MiB per file, so compress larger videos.
+
+## What cannot be automated (Instagram API limits)
+
+- **Story stickers** (polls, question boxes, mentions, links): the API cannot add them. Stories that need one (`needsSticker: true` in the
+  calendar) are **skipped**; they stay in the calendar so you can upload them by hand. `INCLUDE_STICKER_STORIES=true` publishes them without
+  the sticker (usually not what you want).
+- Images must be **JPEG** (the importer converts PNGs), and the API allows at most 100 publications per day.
+- If the service was down, a post or reel is still published up to 18 h late and a story up to 6 h late; after that it is dropped.
+
+## Safety and errors
+
+- Every publication is recorded in KV **before** anything else, so the same item is never published twice.
+- After 3 failures in a row an item is marked as failed and left alone (use `/retry` to try again). With an expired token everything stops and
+  the reason appears in `lastError` in `/status`.
+- If the token expires (60 days without renewal), generate a new one as in step 4.
+
+## Editing the calendar
+
+The simplest way is editing `src/schedule.json` by hand: a unique `id`, `kind` (`post` | `carousel` | `story` | `reel`), `at` in UTC, `files`
+inside `assets/img`, and `caption`.
+
+To import many items at once, prepare a folder with the files and a `manifest.json` like this (the time is Madrid wall-clock time; change
+`madridToUtc` in `scripts/import-pack.mjs` if you need another time zone):
+
+```json
+[{ "id": "monday-post", "kind": "post", "date": "2026-11-02", "time": "20:00", "files": ["monday.png"], "caption": "Text…", "hold": false }]
 ```
 
 ```bash
-npm run import -- /ruta/a/la/carpeta [--hold=id1,id2]   # convierte a JPEG (usa `sips`, solo macOS) y reescribe src/schedule.json
+npm run import -- /path/to/folder [--hold=id1,id2]   # converts images to JPEG (uses `sips`, macOS only), copies MP4s and rewrites src/schedule.json
 npm test && npm run deploy
 ```
 
-`hold` deja un elemento sin publicar hasta que se quite la marca. `scripts/connect-instagram.sh` canjea el código de autorización de Meta por
-un token de larga duración y lo guarda como secreto (necesita `IG_APP_ID` e `IG_REDIRECT`).
+The import **replaces** the whole calendar and the contents of `assets/img`.
 
-## Desarrollo
+`hold` keeps an item unpublished until you remove the flag. `scripts/connect-instagram.sh` exchanges Meta's authorization code for a long-lived
+token and stores it as a secret (it needs `IG_APP_ID` and `IG_REDIRECT`).
 
-`npm test` (tests con Instagram simulado) · `npm run typecheck`. Los secretos no se versionan (van como secretos de Cloudflare).
+To swap only the files of items that have not been published yet, keeping ids, times and captions: `npm run refresh-images -- /path/to/folder`.
 
-Licencia MIT.
+## Development
+
+`npm test` (tests against a fake Instagram) · `npm run typecheck`. Secrets are not versioned; they live as Cloudflare secrets.
+
+MIT License.

@@ -42,6 +42,11 @@ export async function publishItem(item: ScheduleItem, deps: Pick<PublishDeps, "g
     await graph.waitUntilReady(container);
     return graph.publish(container);
   }
+  if (item.kind === "reel") {
+    const container = await graph.createReel({ videoUrl: imageUrl(item.files[0]!), caption: item.caption });
+    await graph.waitUntilReady(container, 20, 5000);
+    return graph.publish(container);
+  }
   const container = await graph.createImage({ imageUrl: imageUrl(item.files[0]!), caption: item.kind === "post" ? item.caption : undefined, story: item.kind === "story" });
   await graph.waitUntilReady(container);
   return graph.publish(container);

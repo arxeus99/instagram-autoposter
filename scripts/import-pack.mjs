@@ -39,11 +39,12 @@ mkdirSync(imgDir, { recursive: true });
 
 const schedule = manifest.map((item) => {
   const files = item.files.map((file, i) => {
-    const name = `${item.id}-${i + 1}.jpg`;
+    const name = `${item.id}-${i + 1}.${item.kind === "reel" ? "mp4" : "jpg"}`;
     const src = path.join(item.dir, file);
-    if (!existsSync(src)) throw new Error(`Falta la imagen ${src}`);
-    // sips viene con macOS; si la imagen ya es JPEG, se copia tal cual.
-    if (/\.jpe?g$/i.test(src)) copyFileSync(src, path.join(imgDir, name));
+    if (!existsSync(src)) throw new Error(`Falta el archivo ${src}`);
+    if (item.kind === "reel" && !/\.mp4$/i.test(src)) throw new Error(`${item.id}: un reel necesita un MP4`);
+    // sips viene con macOS; los JPEG y los vídeos MP4 se copian tal cual.
+    if (/\.(jpe?g|mp4)$/i.test(src)) copyFileSync(src, path.join(imgDir, name));
     else execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "92", src, "--out", path.join(imgDir, name)], { stdio: "ignore" });
     return name;
   });

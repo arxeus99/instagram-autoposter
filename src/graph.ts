@@ -70,11 +70,16 @@ export class GraphClient {
     return (await this.call<{ id: string }>("POST", `/${this.userId}/media`, params)).id;
   }
 
+  /** Crea el contenedor de un reel (vídeo vertical) y devuelve su id. También sale en la parrilla del perfil. */
+  async createReel(input: { videoUrl: string; caption: string }): Promise<string> {
+    return (await this.call<{ id: string }>("POST", `/${this.userId}/media`, { media_type: "REELS", video_url: input.videoUrl, caption: input.caption, share_to_feed: "true" })).id;
+  }
+
   async createCarousel(children: string[], caption: string): Promise<string> {
     return (await this.call<{ id: string }>("POST", `/${this.userId}/media`, { media_type: "CAROUSEL", children: children.join(","), caption })).id;
   }
 
-  /** Espera a que Instagram termine de procesar la imagen. */
+  /** Espera a que Instagram termine de procesar la imagen o el vídeo (un reel tarda más: se le da hasta unos 100 s). */
   async waitUntilReady(containerId: string, tries = 10, everyMs = 3000): Promise<void> {
     for (let i = 0; i < tries; i++) {
       const { status_code: status } = await this.call<{ status_code?: string }>("GET", `/${containerId}`, { fields: "status_code" });

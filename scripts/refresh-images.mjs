@@ -38,7 +38,7 @@ for (const item of manifest) {
     const src = path.join(dir, file);
     if (!existsSync(src)) throw new Error(`Falta ${src}`);
     const out = path.join(root, "assets", "img", current.files[i]);
-    if (/\.jpe?g$/i.test(src)) copyFileSync(src, out);
+    if (/\.(jpe?g|mp4)$/i.test(src)) copyFileSync(src, out);
     else execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "90", src, "--out", out], { stdio: "ignore" });
   });
   done++;

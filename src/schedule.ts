@@ -1,11 +1,11 @@
-export type Kind = "post" | "carousel" | "story";
+export type Kind = "post" | "carousel" | "story" | "reel";
 
 export interface ScheduleItem {
   id: string;
   kind: Kind;
   /** Instante de publicación (UTC, ISO). */
   at: string;
-  /** Rutas de las imágenes dentro de /img (JPEG). Un post tiene 1, un carrusel de 2 a 10, una historia 1. */
+  /** Rutas de los archivos dentro de /img: JPEG para posts (1), carruseles (2 a 10) e historias (1); un MP4 (H.264 + AAC, vertical, de 3 a 90 s) para un reel. */
   files: string[];
   caption: string;
   /** La historia necesita una pegatina (encuesta, preguntas…) que la API de Instagram no permite añadir. */
@@ -60,10 +60,10 @@ export function validateSchedule(items: ScheduleItem[]): string[] {
     if (Number.isNaN(new Date(i.at).getTime())) problems.push(`${i.id}: fecha no válida`);
     if (i.files.length === 0) problems.push(`${i.id}: sin imágenes`);
     if (i.kind === "carousel" && (i.files.length < 2 || i.files.length > 10)) problems.push(`${i.id}: un carrusel lleva de 2 a 10 imágenes`);
-    if ((i.kind === "post" || i.kind === "story") && i.files.length !== 1) problems.push(`${i.id}: ${i.kind} con ${i.files.length} imágenes`);
+    if ((i.kind === "post" || i.kind === "story" || i.kind === "reel") && i.files.length !== 1) problems.push(`${i.id}: ${i.kind} con ${i.files.length} archivos`);
     if (i.kind !== "story" && i.caption.length > 2200) problems.push(`${i.id}: el texto supera los 2200 caracteres`);
     if (i.kind !== "story" && (i.caption.match(/#[\p{L}\p{N}_]+/gu) ?? []).length > 30) problems.push(`${i.id}: más de 30 hashtags`);
-    if (i.files.some((f) => !/\.jpe?g$/i.test(f))) problems.push(`${i.id}: Instagram solo admite JPEG`);
+    if (i.kind === "reel" ? i.files.some((f) => !/\.mp4$/i.test(f)) : i.files.some((f) => !/\.jpe?g$/i.test(f))) problems.push(`${i.id}: ${i.kind === "reel" ? "un reel necesita un MP4" : "Instagram solo admite JPEG"}`);
   }
   return problems;
 }

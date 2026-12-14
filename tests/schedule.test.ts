@@ -76,3 +76,17 @@ describe("validateSchedule", () => {
     expect(p.join("\n")).toMatch(/x6: fecha no válida/);
   });
 });
+
+describe("reels en el calendario", () => {
+  const base = { id: "r1", kind: "reel" as const, at: "2026-12-03T09:30:00Z", files: ["sorteo.mp4"], caption: "Hola #magic" };
+  it("un reel con un MP4 es válido", () => {
+    expect(validateSchedule([base])).toEqual([]);
+  });
+  it("un reel necesita un único MP4", () => {
+    expect(validateSchedule([{ ...base, files: ["a.jpg"] }])[0]).toContain("MP4");
+    expect(validateSchedule([{ ...base, files: ["a.mp4", "b.mp4"] }])[0]).toContain("2 archivos");
+  });
+  it("un MP4 no vale en un post", () => {
+    expect(validateSchedule([{ ...base, kind: "post" as const }])[0]).toContain("JPEG");
+  });
+});

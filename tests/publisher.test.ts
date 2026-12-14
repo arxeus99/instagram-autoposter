@@ -103,3 +103,25 @@ describe("runDue", () => {
     expect(r.published.length).toBeLessThan(6);
   });
 });
+
+describe("reels", () => {
+  it("publica un reel: contenedor REELS con la dirección del vídeo y su texto, espera y publica", async () => {
+    const { ig, deps } = setup();
+    await publishItem(item({ kind: "reel", files: ["sorteo.mp4"], caption: "Sorteo" }), deps);
+    const [create, status, publish] = ig.calls;
+    expect(create!.body).toContain("media_type=REELS");
+    expect(create!.body).toContain("video_url=https%3A%2F%2Fig.test%2Fimg%2Fsorteo.mp4");
+    expect(create!.body).toContain("caption=Sorteo");
+    expect(create!.body).toContain("share_to_feed=true");
+    expect(create!.body).not.toContain("image_url");
+    expect(status!.url).toContain("status_code");
+    expect(publish!.url).toContain("media_publish");
+  });
+
+  it("espera a que Instagram procese el vídeo antes de publicar", async () => {
+    const { ig, deps } = setup({ statuses: ["IN_PROGRESS", "IN_PROGRESS", "FINISHED"] });
+    await publishItem(item({ kind: "reel", files: ["sorteo.mp4"] }), deps);
+    expect(ig.calls.filter((c) => c.url.includes("status_code"))).toHaveLength(3);
+    expect(ig.calls.at(-1)!.url).toContain("media_publish");
+  });
+});
