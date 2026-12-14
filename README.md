@@ -1,5 +1,7 @@
 # Instagram autoposter
 
+> 🤖 **Built with AI-assisted development (Claude Code).** I decide what it should do and test the result; the code itself is AI-generated.
+
 A Cloudflare Worker that publishes the posts, carousels, stories and reels in your calendar to your own Instagram account, on time. It uses the
 **official Instagram API** (Instagram Login, `graph.instagram.com`). Free to run: Worker + KV + Cloudflare static assets.
 
